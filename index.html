@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HalaqahQu Al-Wahdah — Satu Mutabaah, Menjaga Istiqamah</title>
+  <meta name="description" content="Sistem mutabaah digital SMP Qur'an Al Wahdah Yogyakarta yang menghubungkan guru tahfidz, musyrif asrama, dan orang tua secara real-time." />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons & Chart.js -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased selection:bg-emerald-100 selection:text-emerald-900">
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Firebase Config Modal (Opsional jika ingin isi via UI selain lewat file js/firebase-config.js) -->
+  <div id="firebase-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2.5">
+          <div class="p-2 bg-amber-100 text-amber-700 rounded-xl">
+            <i data-lucide="database" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-slate-900">Konfigurasi Firebase</h3>
+            <p class="text-xs text-slate-500">Hubungkan ke proyek Cloud Firestore Anda</p>
+          </div>
+        </div>
+        <button id="close-firebase-modal" class="text-slate-400 hover:text-slate-600 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="firebase-config-form" class="mt-4 space-y-3 text-sm">
+        <div>
+          <label class="block font-medium text-slate-700 mb-1">API Key</label>
+          <input type="text" id="fb-apiKey" required placeholder="AIzaSy..." class="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-600 focus:outline-none" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Auth Domain</label>
+            <input type="text" id="fb-authDomain" required placeholder="proyek.firebaseapp.com" class="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-600 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Project ID</label>
+            <input type="text" id="fb-projectId" required placeholder="proyek-id" class="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-600 focus:outline-none" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Storage Bucket</label>
+            <input type="text" id="fb-storageBucket" placeholder="proyek.appspot.com" class="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-600 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">App ID</label>
+            <input type="text" id="fb-appId" required placeholder="1:123456:web:abc" class="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-600 focus:outline-none" />
+          </div>
+        </div>
+        <div class="pt-3 flex items-center justify-between gap-2">
+          <button type="button" id="reset-firebase-btn" class="text-xs text-rose-600 hover:underline font-medium">Reset ke Mode Demo</button>
+          <div class="flex gap-2">
+            <button type="button" id="cancel-firebase-btn" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-medium">Batal</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-700 text-white hover:bg-emerald-800 font-semibold">Simpan & Muat Ulang</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- VIEW 1: LOGIN MULTI-ROLE -->
+  <div id="login-view" class="min-h-screen flex flex-col justify-between bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-900 text-white">
+    <!-- Top Bar -->
+    <header class="w-full max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-300/30 flex items-center justify-center text-amber-300">
+          <i data-lucide="book-open-check" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <span class="font-bold tracking-tight text-lg block leading-none">HalaqahQu Al-Wahdah</span>
+          <span class="text-xs text-emerald-200">SMP Qur'an Al Wahdah Yogyakarta</span>
+        </div>
+      </div>
+      <button id="open-firebase-modal-login" class="inline-flex items-center gap-1.5 text-xs bg-white/10 hover:bg-white/20 border border-white/15 px-3 py-1.5 rounded-full transition">
+        <span id="db-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span id="db-status-text">Mode Simulasi Lokal</span>
+      </button>
+    </header>
+
+    <!-- Main Login Content -->
+    <main class="max-w-6xl mx-auto w-full px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      <!-- Branding & Tagline -->
+      <div class="lg:col-span-7 space-y-5">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-300/30 text-amber-200 text-xs font-semibold">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span>Satu Mutabaah, Menjaga Istiqamah</span>
+        </div>
+        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-tight">
+          Sinergi Hafalan Santri di <span class="text-amber-300">Sekolah, Asrama & Rumah</span>
+        </h1>
+        <p class="text-emerald-100/90 text-base sm:text-lg max-w-2xl leading-relaxed">
+          Sistem mutabaah digital SMP Qur'an Al Wahdah Yogyakarta yang menghubungkan guru tahfidz, musyrif asrama, dan orang tua untuk memantau capaian hafalan baru (<em>ziyadah</em>) serta pengulangan hafalan (<em>murojaah</em>) santri secara <em>real-time</em>.
+        </p>
+
+        <div class="grid grid-cols-3 gap-3 pt-2 max-w-xl">
+          <div class="bg-white/10 backdrop-blur-sm border border-white/10 rounded-2xl p-3.5">
+            <p class="text-amber-300 font-bold text-sm">Sekolah</p>
+            <p class="text-xs text-emerald-100 mt-1">Simakan ziyadah, nilai tajwid & target murojaah</p>
+          </div>
+          <div class="bg-white/10 backdrop-blur-sm border border-white/10 rounded-2xl p-3.5">
+            <p class="text-amber-300 font-bold text-sm">Asrama</p>
+            <p class="text-xs text-emerald-100 mt-1">Checklist cepat murojaah Ba'da Maghrib & Subuh</p>
+          </div>
+          <div class="bg-white/10 backdrop-blur-sm border border-white/10 rounded-2xl p-3.5">
+            <p class="text-amber-300 font-bold text-sm">Rumah</p>
+            <p class="text-xs text-emerald-100 mt-1">Pantau progres & lapor murojaah saat liburan</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Login Card -->
+      <div class="lg:col-span-5">
+        <div class="bg-white text-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl border border-emerald-100">
+          <div class="text-center mb-6">
+            <p class="font-arabic text-2xl text-emerald-800 mb-1">بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيم</p>
+            <h2 class="text-xl font-bold text-slate-900">Masuk ke HalaqahQu</h2>
+            <p class="text-xs text-slate-500 mt-1">Gunakan akun sekolah atau uji coba peran instan di bawah</p>
+          </div>
+
+          <form id="login-form" class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Email Akun</label>
+              <input type="email" id="login-email" required placeholder="nama@alwahdah-yogya.sch.id" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-emerald-600 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Kata Sandi</label>
+              <input type="password" id="login-password" required placeholder="••••••••" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-emerald-600 focus:outline-none" />
+            </div>
+            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm shadow-lg shadow-emerald-700/20 transition flex items-center justify-center gap-2">
+              <i data-lucide="log-in" class="w-4 h-4"></i>
+              <span>Masuk Sekarang</span>
+            </button>
+          </form>
+
+          <!-- Quick Demo Access -->
+          <div class="mt-6 pt-5 border-t border-slate-100">
+            <p class="text-xs font-semibold text-slate-500 text-center mb-3">Akses Cepat Simulasi Peran (Demo MVP)</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-demo-role="guru" class="demo-login-btn flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/60 text-left transition">
+                <span class="p-1.5 rounded-lg bg-emerald-100 text-emerald-700"><i data-lucide="book-open" class="w-4 h-4"></i></span>
+                <div>
+                  <span class="block text-xs font-bold text-slate-800">Guru Tahfidz</span>
+                  <span class="block text-[11px] text-slate-500">Ust. Ahmad Fauzi</span>
+                </div>
+              </button>
+              <button type="button" data-demo-role="musyrif" class="demo-login-btn flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 hover:border-teal-500 hover:bg-teal-50/60 text-left transition">
+                <span class="p-1.5 rounded-lg bg-teal-100 text-teal-700"><i data-lucide="moon-star" class="w-4 h-4"></i></span>
+                <div>
+                  <span class="block text-xs font-bold text-slate-800">Musyrif Asrama</span>
+                  <span class="block text-[11px] text-slate-500">Ust. Bilal Hasan</span>
+                </div>
+              </button>
+              <button type="button" data-demo-role="ortu" class="demo-login-btn flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 hover:border-amber-500 hover:bg-amber-50/60 text-left transition">
+                <span class="p-1.5 rounded-lg bg-amber-100 text-amber-700"><i data-lucide="home" class="w-4 h-4"></i></span>
+                <div>
+                  <span class="block text-xs font-bold text-slate-800">Orang Tua / Wali</span>
+                  <span class="block text-[11px] text-slate-500">Bpk. Hendra Wijaya</span>
+                </div>
+              </button>
+              <button type="button" data-demo-role="admin" class="demo-login-btn flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 hover:border-indigo-500 hover:bg-indigo-50/60 text-left transition">
+                <span class="p-1.5 rounded-lg bg-indigo-100 text-indigo-700"><i data-lucide="shield-check" class="w-4 h-4"></i></span>
+                <div>
+                  <span class="block text-xs font-bold text-slate-800">Admin Sekolah</span>
+                  <span class="block text-[11px] text-slate-500">Tata Usaha Tahfidz</span>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="text-center py-4 text-xs text-emerald-200/80">
+      © 2026 HalaqahQu Al-Wahdah • SMP Qur'an Al Wahdah Yogyakarta
+    </footer>
+  </div>
+
+  <!-- VIEW 2: MAIN APPLICATION DASHBOARD -->
+  <div id="app-view" class="hidden min-h-screen flex flex-col">
+    <!-- Top Navbar -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+      <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-emerald-700 text-white flex items-center justify-center shadow-sm">
+            <i data-lucide="book-open-check" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-slate-900 text-base leading-none">HalaqahQu Al-Wahdah</span>
+              <span id="role-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 uppercase">Guru</span>
+            </div>
+            <p class="text-[11px] text-slate-500 hidden sm:block">Satu Mutabaah, Menjaga Istiqamah • SMP Qur'an Al Wahdah Yogyakarta</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+          <button id="open-firebase-modal-app" class="hidden sm:inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600">
+            <span id="app-db-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+            <span id="app-db-label">Mode Demo</span>
+          </button>
+
+          <div class="text-right hidden md:block">
+            <p id="user-display-name" class="text-xs font-bold text-slate-800">Ustadz Ahmad</p>
+            <p id="user-display-sub" class="text-[11px] text-slate-500">Halaqah Abu Bakar</p>
+          </div>
+
+          <button id="logout-btn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-700 text-xs font-semibold transition">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            <span>Keluar</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs (Filtered by Role) -->
+      <nav class="max-w-7xl mx-auto px-4 flex gap-1 overflow-x-auto no-scrollbar border-t border-slate-100 bg-slate-50/60">
+        <button data-tab="dashboard" class="nav-tab active flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-emerald-700 text-emerald-800 whitespace-nowrap">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span>Dashboard Terpadu</span>
+        </button>
+        <button data-tab="sekolah" class="nav-tab flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap">
+          <i data-lucide="school" class="w-4 h-4"></i>
+          <span>Setoran Ziyadah (Sekolah)</span>
+        </button>
+        <button data-tab="asrama" class="nav-tab flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap">
+          <i data-lucide="moon-star" class="w-4 h-4"></i>
+          <span>Murojaah Asrama</span>
+        </button>
+        <button data-tab="rumah" class="nav-tab flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap">
+          <i data-lucide="home" class="w-4 h-4"></i>
+          <span>Murojaah Rumah</span>
+        </button>
+        <button data-tab="admin" class="nav-tab flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap">
+          <i data-lucide="users-cog" class="w-4 h-4"></i>
+          <span>Kelola Halaqah & Asrama</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+
+      <!-- Notification Banner (Orang Tua / Evaluasi) -->
+      <div id="notification-banner" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3">
+        <div class="p-2 bg-amber-100 text-amber-700 rounded-xl shrink-0">
+          <i data-lucide="bell-ring" class="w-5 h-5"></i>
+        </div>
+        <div class="flex-1">
+          <h4 class="text-sm font-bold text-amber-950">Pembaruan Mutabaah Terbaru</h4>
+          <p id="notification-text" class="text-xs text-amber-900 mt-0.5 leading-relaxed"></p>
+        </div>
+      </div>
+
+      <!-- TAB 1: DASHBOARD PROGRES TERPADU -->
+      <section id="tab-dashboard" class="tab-panel space-y-6">
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-500">Santri Terpantau</span>
+              <span class="p-2 rounded-xl bg-emerald-50 text-emerald-700"><i data-lucide="users" class="w-4 h-4"></i></span>
+            </div>
+            <p id="kpi-santri" class="text-2xl font-extrabold text-slate-900 mt-2">0</p>
+            <p id="kpi-santri-sub" class="text-[11px] text-slate-500 mt-1">Sesuai hak akses peran</p>
+          </div>
+          <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-500">Rata-rata Capaian</span>
+              <span class="p-2 rounded-xl bg-amber-50 text-amber-700"><i data-lucide="award" class="w-4 h-4"></i></span>
+            </div>
+            <p id="kpi-juz" class="text-2xl font-extrabold text-slate-900 mt-2">0 Juz</p>
+            <p class="text-[11px] text-emerald-600 font-medium mt-1">Akumulasi hafalan mutqin</p>
+          </div>
+          <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-500">Murojaah Asrama</span>
+              <span class="p-2 rounded-xl bg-teal-50 text-teal-700"><i data-lucide="moon" class="w-4 h-4"></i></span>
+            </div>
+            <p id="kpi-asrama" class="text-2xl font-extrabold text-slate-900 mt-2">0%</p>
+            <p class="text-[11px] text-slate-500 mt-1">Kepatuhan sesi Maghrib/Subuh</p>
+          </div>
+          <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-500">Laporan Rumah</span>
+              <span class="p-2 rounded-xl bg-indigo-50 text-indigo-700"><i data-lucide="home" class="w-4 h-4"></i></span>
+            </div>
+            <p id="kpi-rumah" class="text-2xl font-extrabold text-slate-900 mt-2">0</p>
+            <p class="text-[11px] text-slate-500 mt-1">Catatan murojaah wali santri</p>
+          </div>
+        </div>
+
+        <!-- Chart & Student Summary -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="font-bold text-slate-900">Grafik Capaian Hafalan (Juz)</h3>
+                <p class="text-xs text-slate-500">Perbandingan progres hafalan santri binaan</p>
+              </div>
+            </div>
+            <div class="h-64">
+              <canvas id="hafalanChart"></canvas>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col">
+            <h3 class="font-bold text-slate-900">Ringkasan Target Murojaah Aktif</h3>
+            <p class="text-xs text-slate-500 mb-3">Target harian dari Guru Tahfidz untuk Asrama & Rumah</p>
+            <div id="active-targets-list" class="space-y-2.5 overflow-y-auto max-h-64 pr-1"></div>
+          </div>
+        </div>
+
+        <!-- Integrated Timeline Feed -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="font-bold text-slate-900">Buku Mutabaah Digital Terpadu (Sekolah • Asrama • Rumah)</h3>
+              <p class="text-xs text-slate-500">Riwayat aktivitas terbaru secara kronologis dari seluruh lingkungan</p>
+            </div>
+            <select id="filter-santri-feed" class="text-xs rounded-xl border border-slate-200 px-3 py-2 bg-slate-50 font-medium focus:outline-none focus:border-emerald-600">
+              <option value="ALL">Semua Santri Terkait</option>
+            </select>
+          </div>
+          <div id="integrated-feed" class="divide-y divide-slate-100"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: TAHFIDZ SEKOLAH (GURU) -->
+      <section id="tab-sekolah" class="tab-panel hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- Form Input Ziyadah -->
+          <div class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+            <div class="border-b border-slate-100 pb-3">
+              <h3 class="font-bold text-slate-900">Input Setoran Ziyadah (Sekolah)</h3>
+              <p class="text-xs text-slate-500">Catat hafalan baru dan tetapkan target murojaah malam/subuh</p>
+            </div>
+
+            <!-- Evaluasi Sebelum Simakan (Alur Pengguna #4) -->
+            <div id="pre-simakan-note" class="bg-teal-50/80 border border-teal-200 rounded-xl p-3 text-xs text-teal-900">
+              <p class="font-bold flex items-center gap-1.5">
+                <i data-lucide="info" class="w-3.5 h-3.5"></i>
+                <span>Catatan Murojaah Terakhir (Asrama/Rumah):</span>
+              </p>
+              <p id="pre-simakan-text" class="mt-1 text-teal-800">Pilih santri untuk meninjau kesiapan murojaah sebelum menyimak.</p>
+            </div>
+
+            <form id="form-ziyadah" class="space-y-3 text-sm">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Santri</label>
+                <select id="ziyadah-santri" required class="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-600 focus:outline-none"></select>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Surah (1–114)</label>
+                  <select id="ziyadah-surah" required class="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-600 focus:outline-none"></select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Rentang Ayat</label>
+                  <input type="text" id="ziyadah-ayat" required placeholder="Contoh: 1 - 15" class="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-600 focus:outline-none" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Setoran</label>
+                  <input type="date" id="ziyadah-tanggal" required class="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-600 focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Predikat Kelancaran</label>
+                  <select id="ziyadah-predikat" required class="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-600 focus:outline-none">
+                    <option value="Lancar">Lancar (Mumtaz)</option>
+                    <option value="Kurang Lancar">Kurang Lancar (Jayyid)</option>
+                    <option value="Ulang">Ulang (Perlu Murajaah)</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan Tajwid & Makhraj</label>
+                <input type="text" id="ziyadah-tajwid" required placeholder="Contoh: Perhatikan mad wajib muttashil & ikhfa" class="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-600 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Target Murojaah Harian (Untuk Asrama & Rumah)</label>
+                <input type="text" id="ziyadah-target" required placeholder="Contoh: Ulangi An-Naba 1-30 minimal 5x" class="w-full rounded-xl border border-slate-200 px-3 py-2 bg-amber-50/40 focus:border-emerald-600 focus:outline-none" />
+              </div>
+              <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold shadow-sm transition">
+                Simpan Setoran & Kirim Notifikasi
+              </button>
+            </form>
+          </div>
+
+          <!-- Riwayat Setoran Sekolah -->
+          <div class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+            <h3 class="font-bold text-slate-900 mb-1">Riwayat Setoran Ziyadah</h3>
+            <p class="text-xs text-slate-500 mb-4">Data tersinkronisasi langsung ke Musyrif Asrama dan Orang Tua</p>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="border-b border-slate-200 text-slate-500 uppercase">
+                    <th class="py-2.5 px-2">Tanggal</th>
+                    <th class="py-2.5 px-2">Santri</th>
+                    <th class="py-2.5 px-2">Hafalan</th>
+                    <th class="py-2.5 px-2">Predikat</th>
+                    <th class="py-2.5 px-2">Target Murojaah</th>
+                  </tr>
+                </thead>
+                <tbody id="table-ziyadah" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: MUROJAAH ASRAMA (MUSYRIF - BATCH ENTRY) -->
+      <section id="tab-asrama" class="tab-panel hidden space-y-6">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <h3 class="font-bold text-slate-900">Jurnal Murojaah Asrama (Input Cepat / Batch Checklist)</h3>
+              <p class="text-xs text-slate-500">Centang ketercapaian target murojaah santri per kamar pada sesi malam atau subuh</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="asrama-kamar-filter" class="text-xs rounded-xl border border-slate-200 px-3 py-2 font-semibold bg-slate-50">
+                <option value="ALL">Semua Kamar Binaan</option>
+              </select>
+              <select id="asrama-waktu" class="text-xs rounded-xl border border-slate-200 px-3 py-2 font-semibold bg-slate-50">
+                <option value="Ba'da Maghrib">Sesi Ba'da Maghrib</option>
+                <option value="Ba'da Subuh">Sesi Ba'da Subuh</option>
+              </select>
+              <input type="date" id="asrama-tanggal" class="text-xs rounded-xl border border-slate-200 px-3 py-2 font-semibold bg-slate-50" />
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between bg-teal-50/70 px-4 py-2.5 rounded-xl border border-teal-100">
+            <span class="text-xs font-medium text-teal-900">Gunakan tombol cepat untuk menandai seluruh santri di kamar ini:</span>
+            <button type="button" id="btn-check-all-asrama" class="text-xs font-bold text-teal-800 hover:underline">
+              Tandai Semua Tuntas
+            </button>
+          </div>
+
+          <form id="form-batch-asrama" class="space-y-4">
+            <div id="batch-asrama-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+            <div class="flex justify-end pt-2">
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold shadow-sm transition flex items-center gap-2">
+                <i data-lucide="check-check" class="w-4 h-4"></i>
+                <span>Simpan Rekap Murojaah Asrama</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 4: MUROJAAH RUMAH (ORANG TUA) -->
+      <section id="tab-rumah" class="tab-panel hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+            <div class="border-b border-slate-100 pb-3">
+              <h3 class="font-bold text-slate-900">Laporan Murojaah Rumah</h3>
+              <p class="text-xs text-slate-500">Diisi oleh orang tua/wali saat santri berakhir pekan atau libur di rumah</p>
+            </div>
+            <form id="form-rumah" class="space-y-3 text-sm">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Putra/Putri</label>
+                <select id="rumah-santri" required class="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-600 focus:outline-none"></select>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal</label>
+                  <input type="date" id="rumah-tanggal" required class="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-600 focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Durasi Murojaah</label>
+                  <select id="rumah-durasi" class="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-600 focus:outline-none">
+                    <option value="15 Menit">15 Menit</option>
+                    <option value="30 Menit" selected>30 Menit</option>
+                    <option value="45 Menit">45 Menit</option>
+                    <option value="60+ Menit">60+ Menit</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Surah / Juz yang Diulang</label>
+                <input type="text" id="rumah-materi" required placeholder="Contoh: Juz 30 (An-Naba - Al-Buruj)" class="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-600 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Pendampingan & Catatan Orang Tua</label>
+                <textarea id="rumah-catatan" rows="3" required placeholder="Contoh: Disimak ayah setelah Subuh, lancar tanpa melihat mushaf." class="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-600 focus:outline-none"></textarea>
+              </div>
+              <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold shadow-sm transition">
+                Kirim Laporan ke Guru & Musyrif
+              </button>
+            </form>
+          </div>
+
+          <div class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+            <h3 class="font-bold text-slate-900 mb-1">Riwayat Murojaah di Rumah</h3>
+            <p class="text-xs text-slate-500 mb-4">Laporan ini akan dibaca Guru Tahfidz sebelum setoran baru berikutnya</p>
+            <div id="list-laporan-rumah" class="space-y-3"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: ADMIN SEKOLAH (KELOLA HALAQAH & ASRAMA) -->
+      <section id="tab-admin" class="tab-panel hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-4 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+            <div class="border-b border-slate-100 pb-3">
+              <h3 class="font-bold text-slate-900">Tambah & Petakan Santri</h3>
+              <p class="text-xs text-slate-500">Hubungkan santri ke Halaqah Sekolah, Kamar Asrama, dan Akun Wali</p>
+            </div>
+            <form id="form-admin-santri" class="space-y-3 text-sm">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap Santri</label>
+                <input type="text" id="admin-nama" required placeholder="Contoh: Muhammad Zayd" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Kelas</label>
+                  <input type="text" id="admin-kelas" required placeholder="7A" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Total Juz</label>
+                  <input type="number" step="0.5" min="0" max="30" id="admin-juz" required value="3" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Kelompok Halaqah (Guru)</label>
+                <select id="admin-halaqah" class="w-full rounded-xl border border-slate-200 px-3 py-2">
+                  <option value="Halaqah Abu Bakar (Ust. Ahmad)">Halaqah Abu Bakar (Ust. Ahmad)</option>
+                  <option value="Halaqah Umar bin Khattab (Ust. Yusuf)">Halaqah Umar bin Khattab (Ust. Yusuf)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Kamar Asrama (Musyrif)</label>
+                <select id="admin-kamar" class="w-full rounded-xl border border-slate-200 px-3 py-2">
+                  <option value="Kamar Al-Fatih (Ust. Bilal)">Kamar Al-Fatih (Ust. Bilal)</option>
+                  <option value="Kamar Salahuddin (Ust. Salman)">Kamar Salahuddin (Ust. Salman)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Wali Santri (Orang Tua)</label>
+                <input type="text" id="admin-wali" required placeholder="Contoh: Bpk. Hendra Wijaya" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+              </div>
+              <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-semibold transition">
+                Simpan Pemetaan Santri
+              </button>
+            </form>
+          </div>
+
+          <div class="lg:col-span-8 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+            <h3 class="font-bold text-slate-900 mb-1">Data Master & Pemetaan Santri SMP Qur'an Al Wahdah</h3>
+            <p class="text-xs text-slate-500 mb-4">Setiap santri terhubung dengan 1 Guru Halaqah, 1 Musyrif Kamar, dan 1 Wali Santri</p>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="border-b border-slate-200 text-slate-500 uppercase">
+                    <th class="py-2.5 px-2">Santri</th>
+                    <th class="py-2.5 px-2">Halaqah Sekolah</th>
+                    <th class="py-2.5 px-2">Kamar Asrama</th>
+                    <th class="py-2.5 px-2">Wali Santri</th>
+                    <th class="py-2.5 px-2 text-right">Capaian</th>
+                  </tr>
+                </thead>
+                <tbody id="table-admin-santri" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Main ES Module -->
+  <script type="module" src="app.js"></script>
+</body>
+</html>
